@@ -68,4 +68,19 @@ export class User {
 
   @Column({ name: 'last_login', type: 'timestamptz', nullable: true })
   lastLogin: Date;
+
+  @Column({
+    name: 'reset_password_token',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  resetPasswordToken: string;
+
+  @Column({
+    name: 'reset_password_expires',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  resetPasswordExpires: Date;
 }
