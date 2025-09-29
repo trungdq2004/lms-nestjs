@@ -7,7 +7,7 @@ import {
   IsEnum,
   Matches,
 } from 'class-validator';
-import { UserRole } from '../../users/entities/users.entity';
+import { UserRole } from '../../../common/enums/roles.enum';
 
 export class CreateAdminDto {
   @IsString()

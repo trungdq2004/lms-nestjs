@@ -7,10 +7,10 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
-import { UserRole } from '../users/entities/users.entity';
+import { UserRole, UserStatus } from '../../common/enums/roles.enum';
+import { Permission } from '../../common/enums/permissions.enum';
 import {
   LoginDto,
-  RegisterDto,
   UpdateProfileDto,
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -28,16 +28,70 @@ export class AuthService {
     private emailService: EmailService,
   ) {}
 
+  private getPermissionsByRole(role: UserRole): Permission[] {
+    switch (role) {
+      case UserRole.STUDENT:
+        return [
+          Permission.STUDENT_COURSES,
+          Permission.STUDENT_ASSIGNMENTS,
+          Permission.STUDENT_GRADES,
+          Permission.STUDENT_PROFILE,
+          Permission.STUDENT_DASHBOARD,
+        ];
+      case UserRole.TEACHER:
+        return [
+          Permission.TEACHER_COURSES,
+          Permission.TEACHER_STUDENTS,
+          Permission.TEACHER_ASSIGNMENTS,
+          Permission.TEACHER_GRADES,
+          Permission.TEACHER_PROFILE,
+          Permission.TEACHER_DASHBOARD,
+        ];
+      case UserRole.ADMIN:
+        return [
+          Permission.ADMIN_DASHBOARD,
+          Permission.ADMIN_USERS,
+          Permission.ADMIN_COURSES,
+          Permission.ADMIN_REPORTS,
+          Permission.ADMIN_SETTINGS,
+          Permission.ADMIN_PROFILE,
+          Permission.USERS_READ,
+          Permission.USERS_WRITE,
+          Permission.USERS_DELETE,
+          Permission.USERS_CREATE,
+        ];
+      default:
+        return [];
+    }
+  }
+
   async validateUser(
     username: string,
     password: string,
-  ): Promise<AuthUser | null> {
+  ): Promise<{ user: AuthUser | null; error: string | null }> {
     const user = await this.usersService.findByUsername(username);
-    if (
-      user &&
-      (await this.usersService.validatePassword(password, user.passwordHash))
-    ) {
-      return {
+
+    // Kiểm tra username có tồn tại không
+    if (!user) {
+      return { user: null, error: 'Tên đăng nhập không tồn tại' };
+    }
+
+    // Kiểm tra password
+    const isPasswordValid = await this.usersService.validatePassword(
+      password,
+      user.passwordHash,
+    );
+    if (!isPasswordValid) {
+      return { user: null, error: 'Mật khẩu không đúng' };
+    }
+
+    // Kiểm tra trạng thái tài khoản
+    if (user.status !== UserStatus.ACTIVE) {
+      return { user: null, error: 'Tài khoản đã bị vô hiệu hóa' };
+    }
+
+    return {
+      user: {
         userId: user.userId,
         username: user.username,
         email: user.email,
@@ -45,16 +99,23 @@ export class AuthService {
         lastName: user.lastName,
         role: user.role,
         status: user.status,
-      };
-    }
-    return null;
+        permissions: user.permissions || this.getPermissionsByRole(user.role),
+      },
+      error: null,
+    };
   }
 
   async login(loginDto: LoginDto) {
-    const user = await this.validateUser(loginDto.username, loginDto.password);
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+    const validation = await this.validateUser(
+      loginDto.username,
+      loginDto.password,
+    );
+
+    if (validation.error) {
+      throw new UnauthorizedException(validation.error);
     }
+
+    const user = validation.user!;
 
     // Ghi nhận thời điểm đăng nhập gần nhất
     await this.usersService.update(user.userId, { lastLogin: new Date() });
@@ -63,6 +124,7 @@ export class AuthService {
       username: user.username,
       sub: user.userId,
       role: user.role,
+      permissions: user.permissions,
     };
 
     return {
@@ -75,38 +137,8 @@ export class AuthService {
         lastName: user.lastName,
         role: user.role,
         status: user.status,
+        permissions: user.permissions,
       },
-    };
-  }
-
-  async register(registerDto: RegisterDto) {
-    // Force role = STUDENT để đảm bảo bảo mật
-    const userData = { ...registerDto, role: UserRole.STUDENT };
-
-    // Kiểm tra username đã tồn tại
-    const existingUser = await this.usersService.findByUsername(
-      userData.username,
-    );
-    if (existingUser) {
-      throw new ConflictException('Username already exists');
-    }
-
-    // Kiểm tra email đã tồn tại
-    const existingEmail = await this.usersService.findByEmail(userData.email);
-    if (existingEmail) {
-      throw new ConflictException('Email already exists');
-    }
-
-    const user = await this.usersService.create(userData);
-
-    return {
-      userId: user.userId,
-      username: user.username,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.role,
-      status: user.status,
     };
   }
 

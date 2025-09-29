@@ -5,18 +5,8 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
-
-export enum UserRole {
-  STUDENT = 'student',
-  TEACHER = 'teacher',
-  ADMIN = 'admin',
-}
-
-export enum UserStatus {
-  ACTIVE = 'active',
-  INACTIVE = 'inactive',
-  SUSPENDED = 'suspended',
-}
+import { Permission } from '../../../common/enums/permissions.enum';
+import { UserRole, UserStatus } from '../../../common/enums/roles.enum';
 
 @Entity('users')
 export class User {
@@ -83,4 +73,7 @@ export class User {
     nullable: true,
   })
   resetPasswordExpires: Date;
+
+  @Column('text', { array: true, default: [] })
+  permissions: Permission[];
 }

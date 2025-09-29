@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User, UserRole, UserStatus } from './entities/users.entity';
+import { User } from './entities/users.entity';
+import { UserRole, UserStatus } from '../../common/enums/roles.enum';
+import { Permission } from '../../common/enums/permissions.enum';
+import { CreateUserDto, UpdateUserDto } from './dto';
 import * as bcrypt from 'bcryptjs';
-
-type CreateUserData = Partial<User> & { password?: string };
-type UpdateUserData = Partial<User> & { password?: string };
 
 @Injectable()
 export class UsersService {
@@ -13,6 +13,43 @@ export class UsersService {
     @InjectRepository(User)
     private userRepository: Repository<User>,
   ) {}
+
+  private getPermissionsByRole(role: UserRole): Permission[] {
+    switch (role) {
+      case UserRole.STUDENT:
+        return [
+          Permission.STUDENT_COURSES,
+          Permission.STUDENT_ASSIGNMENTS,
+          Permission.STUDENT_GRADES,
+          Permission.STUDENT_PROFILE,
+          Permission.STUDENT_DASHBOARD,
+        ];
+      case UserRole.TEACHER:
+        return [
+          Permission.TEACHER_COURSES,
+          Permission.TEACHER_STUDENTS,
+          Permission.TEACHER_ASSIGNMENTS,
+          Permission.TEACHER_GRADES,
+          Permission.TEACHER_PROFILE,
+          Permission.TEACHER_DASHBOARD,
+        ];
+      case UserRole.ADMIN:
+        return [
+          Permission.ADMIN_DASHBOARD,
+          Permission.ADMIN_USERS,
+          Permission.ADMIN_COURSES,
+          Permission.ADMIN_REPORTS,
+          Permission.ADMIN_SETTINGS,
+          Permission.ADMIN_PROFILE,
+          Permission.USERS_READ,
+          Permission.USERS_WRITE,
+          Permission.USERS_DELETE,
+          Permission.USERS_CREATE,
+        ];
+      default:
+        return [];
+    }
+  }
 
   async findAll(): Promise<User[]> {
     return this.userRepository.find({
@@ -176,21 +213,30 @@ export class UsersService {
     return bcrypt.hash(password, saltRounds);
   }
 
-  async create(userData: CreateUserData): Promise<User> {
-    if (userData.password) {
-      userData.passwordHash = await this.hashPassword(userData.password);
-      delete userData.password;
+  async create(userData: CreateUserDto): Promise<User> {
+    const { password, ...userDataWithoutPassword } = userData;
+    const userDataWithHash: Partial<User> = { ...userDataWithoutPassword };
+
+    if (password) {
+      userDataWithHash.passwordHash = await this.hashPassword(password);
     }
-    const user = this.userRepository.create(userData);
+
+    // Assign permissions based on role
+    userDataWithHash.permissions = this.getPermissionsByRole(userData.role);
+
+    const user = this.userRepository.create(userDataWithHash);
     return this.userRepository.save(user);
   }
 
-  async update(id: number, userData: UpdateUserData): Promise<User | null> {
-    if (userData.password) {
-      userData.passwordHash = await this.hashPassword(userData.password);
-      delete userData.password;
+  async update(id: number, userData: UpdateUserDto): Promise<User | null> {
+    const { password, ...userDataWithoutPassword } = userData;
+    const userDataWithHash: Partial<User> = { ...userDataWithoutPassword };
+
+    if (password) {
+      userDataWithHash.passwordHash = await this.hashPassword(password);
     }
-    await this.userRepository.update({ userId: id }, userData);
+
+    await this.userRepository.update({ userId: id }, userDataWithHash);
     return this.findOne(id);
   }
 

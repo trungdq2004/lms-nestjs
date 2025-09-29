@@ -2,7 +2,8 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { UsersService } from './modules/users/users.service';
-import { UserRole } from './modules/users/entities/users.entity';
+import { UserRole } from './common/enums/roles.enum';
+import { CreateUserDto } from './modules/users/dto';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -16,8 +17,13 @@ async function bootstrap() {
     }),
   );
 
-  // Bật CORS
-  app.enableCors();
+  // Bật CORS với cấu hình chi tiết
+  app.enableCors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  });
 
   // Tùy chọn: khởi tạo admin một lần nếu bật qua biến môi trường
   if (process.env.BOOTSTRAP_ADMIN === 'true') {
@@ -37,14 +43,15 @@ async function bootstrap() {
           );
         }
 
-        await usersService.create({
+        const adminData: CreateUserDto = {
           username,
           email,
           password,
           firstName,
           lastName,
           role: UserRole.ADMIN,
-        });
+        };
+        await usersService.create(adminData);
         console.log('[BOOTSTRAP] Admin user created (username, email):', {
           username,
           email,
@@ -62,4 +69,4 @@ async function bootstrap() {
     `Application is running on: http://localhost:${process.env.PORT ?? 3000}`,
   );
 }
-bootstrap();
+void bootstrap();

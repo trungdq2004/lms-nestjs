@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole } from '../../users/entities/users.entity';
+import { UserRole } from '../../../common/enums/roles.enum';
 
 interface RequestWithUser {
   user: {

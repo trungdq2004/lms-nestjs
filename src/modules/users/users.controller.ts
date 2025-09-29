@@ -11,24 +11,22 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { User, UserRole, UserStatus } from './entities/users.entity';
-import { JwtAuthGuard } from '../auth/guards';
-import { Roles } from '../auth/decorators';
-import { RolesGuard } from '../auth/guards';
+import { User } from './entities/users.entity';
+import { UserRole, UserStatus } from '../../common/enums/roles.enum';
+import { JwtAuthGuard, PermissionsGuard } from '../auth/guards';
+import { Permissions } from '../auth/decorators';
+import { Permission } from '../../common/enums/permissions.enum';
 import { GetUser } from '../auth/decorators';
 import type { AuthUser } from '../auth/interfaces/user.interface';
-
-type CreateUserData = Partial<User> & { password?: string };
-type UpdateUserData = Partial<User> & { password?: string };
+import { CreateUserDto, UpdateUserDto } from './dto';
 
 @Controller('users')
-@UseGuards(JwtAuthGuard) // Bảo vệ tất cả routes
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @Roles(UserRole.ADMIN)
-  @UseGuards(RolesGuard)
+  @Permissions(Permission.USERS_READ)
   async findAll(
     @Query('role') role?: UserRole,
     @Query('status') status?: UserStatus,
@@ -43,8 +41,7 @@ export class UsersController {
   }
 
   @Get('stats')
-  @Roles(UserRole.ADMIN)
-  @UseGuards(RolesGuard)
+  @Permissions(Permission.USERS_READ)
   async getStats() {
     return this.usersService.getStats();
   }
@@ -64,16 +61,15 @@ export class UsersController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN)
-  @UseGuards(RolesGuard)
-  async create(@Body() userData: CreateUserData): Promise<User> {
+  @Permissions(Permission.USERS_CREATE)
+  async create(@Body() userData: CreateUserDto): Promise<User> {
     return this.usersService.create(userData);
   }
 
   @Put(':id')
   async update(
     @Param('id') id: string,
-    @Body() userData: UpdateUserData,
+    @Body() userData: UpdateUserDto,
     @GetUser() currentUser: AuthUser,
   ): Promise<User> {
     // Chỉ cho phép user cập nhật chính mình hoặc admin cập nhật bất kỳ ai
@@ -89,8 +85,7 @@ export class UsersController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.ADMIN)
-  @UseGuards(RolesGuard)
+  @Permissions(Permission.USERS_DELETE)
   async remove(@Param('id') id: string): Promise<{ message: string }> {
     await this.usersService.remove(+id);
     return { message: `Người dùng với ID ${id} đã được xóa` };

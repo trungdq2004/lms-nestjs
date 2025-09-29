@@ -1,44 +1,47 @@
 import {
   IsString,
   IsEmail,
-  IsNotEmpty,
+  IsOptional,
   MinLength,
   MaxLength,
-  IsOptional,
   Matches,
+  IsEnum,
+  IsDateString,
 } from 'class-validator';
+import { UserRole } from '../../../common/enums/roles.enum';
 
-export class RegisterDto {
+export class UpdateUserDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MinLength(3)
   @MaxLength(50)
   @Matches(/^[a-zA-Z0-9_]+$/, {
     message: 'Tên người dùng chỉ có thể chứa chữ cái, số và dấu gạch dưới',
   })
-  username: string;
+  username?: string;
 
+  @IsOptional()
   @IsEmail()
   @MaxLength(255)
-  email: string;
+  email?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MinLength(6)
   @MaxLength(100)
-  password: string;
+  password?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MinLength(1)
   @MaxLength(100)
-  firstName: string;
+  firstName?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MinLength(1)
   @MaxLength(100)
-  lastName: string;
+  lastName?: string;
 
   @IsOptional()
   @IsString()
@@ -54,4 +57,25 @@ export class RegisterDto {
     message: 'URL avatar phải là URL hình ảnh hợp lệ',
   })
   avatarUrl?: string;
+
+  @IsOptional()
+  @IsEnum(UserRole)
+  role?: UserRole;
+
+  // Các trường internal cho auth service
+  @IsOptional()
+  @IsString()
+  passwordHash?: string;
+
+  @IsOptional()
+  @IsDateString()
+  lastLogin?: Date;
+
+  @IsOptional()
+  @IsString()
+  resetPasswordToken?: string;
+
+  @IsOptional()
+  @IsDateString()
+  resetPasswordExpires?: Date;
 }

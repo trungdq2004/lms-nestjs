@@ -2,7 +2,6 @@ import { Controller, Post, Body, UseGuards, Get, Put } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
   LoginDto,
-  RegisterDto,
   UpdateProfileDto,
   ChangePasswordDto,
   CreateAdminDto,
@@ -11,7 +10,7 @@ import {
 } from './dto';
 import { JwtAuthGuard, RolesGuard } from './guards';
 import { GetUser, Roles } from './decorators';
-import { UserRole } from '../users/entities/users.entity';
+import { UserRole } from '../../common/enums/roles.enum';
 import type { AuthUser } from './interfaces/user.interface';
 
 @Controller('auth')
@@ -21,11 +20,6 @@ export class AuthController {
   @Post('login')
   async login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
-  }
-
-  @Post('register')
-  async register(@Body() registerDto: RegisterDto) {
-    return this.authService.register(registerDto);
   }
 
   @UseGuards(JwtAuthGuard)
