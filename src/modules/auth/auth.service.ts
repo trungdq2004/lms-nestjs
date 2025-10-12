@@ -28,6 +28,10 @@ export class AuthService {
     private emailService: EmailService,
   ) {}
 
+  // Cooldown resend email 50s, độc lập với thời hạn token 5 phút
+  private readonly forgotPasswordCooldownMs = 50 * 1000;
+  private readonly lastForgotEmailSentAtByEmail = new Map<string, number>();
+
   private getPermissionsByRole(role: UserRole): Permission[] {
     switch (role) {
       case UserRole.STUDENT:
@@ -140,6 +144,23 @@ export class AuthService {
         permissions: user.permissions,
       },
     };
+  }
+
+  async getProfile(userId: number) {
+    const user = await this.usersService.findOne(userId);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+    return {
+      userId: user.userId,
+      username: user.username,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      status: user.status,
+      permissions: user.permissions || this.getPermissionsByRole(user.role),
+    } as AuthUser;
   }
 
   async updateProfile(userId: number, updateProfileDto: UpdateProfileDto) {
@@ -256,16 +277,25 @@ export class AuthService {
     // Tìm user theo email
     const user = await this.usersService.findByEmail(email);
     if (!user) {
-      return {
-        message: 'Nếu email tồn tại, liên kết đặt lại mật khẩu đã được gửi',
-      };
+      throw new NotFoundException('Email không tồn tại');
     }
 
-    // Tạo reset token
+    // Chặn gửi lại email trong vòng 50 giây kể từ lần gửi gần nhất
+    const lastSentAt = this.lastForgotEmailSentAtByEmail.get(email) || 0;
+    const nowMs = Date.now();
+    const diffMs = nowMs - lastSentAt;
+    if (diffMs < this.forgotPasswordCooldownMs) {
+      const remainingSec = Math.ceil(
+        (this.forgotPasswordCooldownMs - diffMs) / 1000,
+      );
+      throw new BadRequestException(
+        `Bạn đã yêu cầu trước đó. Vui lòng thử lại sau ${remainingSec}s`,
+      );
+    }
+
+    // Luôn tạo token mới mỗi lần gửi lại (sau cooldown) và vô hiệu hóa token cũ
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetTokenExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-
-    // Lưu reset token vào database
     await this.usersService.update(user.userId, {
       resetPasswordToken: resetToken,
       resetPasswordExpires: resetTokenExpiry,
@@ -274,8 +304,10 @@ export class AuthService {
     // Gửi email reset password
     try {
       await this.emailService.sendPasswordResetEmail(email, resetToken);
+      this.lastForgotEmailSentAtByEmail.set(email, nowMs);
     } catch {
       // Nếu gửi email thất bại, xóa token đã tạo
+      // Xóa token vừa tạo nếu gửi email thất bại
       await this.usersService.update(user.userId, {
         resetPasswordToken: undefined,
         resetPasswordExpires: undefined,

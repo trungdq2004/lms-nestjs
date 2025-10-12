@@ -20,7 +20,7 @@ export class EmailService {
     email: string,
     resetToken: string,
   ): Promise<void> {
-    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:8080'}/reset-password?token=${resetToken}`;
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}`;
 
     const mailOptions = {
       from: process.env.EMAIL_USER || 'noreply@lms.com',

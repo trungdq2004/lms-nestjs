@@ -25,7 +25,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('profile')
   getProfile(@GetUser() user: AuthUser) {
-    return user;
+    return this.authService.getProfile(user.userId);
   }
 
   @UseGuards(JwtAuthGuard)

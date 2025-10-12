@@ -52,9 +52,6 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^https?:\/\/.+\.(jpg|jpeg|png|gif|webp)$/i, {
-    message: 'URL avatar phải là URL hình ảnh hợp lệ',
-  })
   avatarUrl?: string;
 
   @IsEnum(UserRole)

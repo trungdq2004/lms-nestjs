@@ -4,7 +4,12 @@ import { Repository } from 'typeorm';
 import { User } from './entities/users.entity';
 import { UserRole, UserStatus } from '../../common/enums/roles.enum';
 import { Permission } from '../../common/enums/permissions.enum';
-import { CreateUserDto, UpdateUserDto } from './dto';
+import {
+  CreateUserDto,
+  UpdateUserDto,
+  BulkCreateUserItemDto,
+  BulkUploadResult,
+} from './dto';
 import * as bcrypt from 'bcryptjs';
 
 @Injectable()
@@ -241,10 +246,64 @@ export class UsersService {
   }
 
   async remove(id: number): Promise<void> {
+    // DB sẽ tự động xóa enrollments nhờ CASCADE DELETE
     const result = await this.userRepository.delete({ userId: id });
     if (result.affected === 0) {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
+  }
+
+  // Bulk create users
+  async bulkCreate(users: BulkCreateUserItemDto[]): Promise<BulkUploadResult> {
+    const result: BulkUploadResult = {
+      success: 0,
+      failed: 0,
+      errors: [],
+    };
+
+    for (let i = 0; i < users.length; i++) {
+      const userData = users[i];
+      try {
+        // Check if username already exists
+        const existingUserByUsername = await this.findByUsername(
+          userData.username,
+        );
+        if (existingUserByUsername) {
+          result.failed++;
+          result.errors.push({
+            row: i + 1,
+            username: userData.username,
+            error: 'Username đã tồn tại',
+          });
+          continue;
+        }
+
+        // Check if email already exists
+        const existingUserByEmail = await this.findByEmail(userData.email);
+        if (existingUserByEmail) {
+          result.failed++;
+          result.errors.push({
+            row: i + 1,
+            username: userData.username,
+            error: 'Email đã tồn tại',
+          });
+          continue;
+        }
+
+        // Create user
+        await this.create(userData);
+        result.success++;
+      } catch (error) {
+        result.failed++;
+        result.errors.push({
+          row: i + 1,
+          username: userData.username,
+          error: error instanceof Error ? error.message : 'Lỗi không xác định',
+        });
+      }
+    }
+
+    return result;
   }
 
   // Thống kê users
