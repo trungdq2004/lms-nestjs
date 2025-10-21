@@ -687,4 +687,122 @@ export class CoursesService {
       lastAccessed: enrollment.lastAccessed?.toISOString(),
     };
   }
+
+  // Manager-specific methods
+  async findAllForManager(user: AuthUser) {
+    try {
+      if (user.role !== UserRole.MANAGER && user.role !== UserRole.ADMIN) {
+        throw new NotFoundException('Không có quyền truy cập');
+      }
+
+      const courses = await this.courseRepository.find({
+        relations: ['teacher', 'category'],
+        order: { createdAt: 'DESC' },
+      });
+
+      // Transform data to match frontend expectations
+      return courses.map((course) => ({
+        courseId: course.courseId,
+        title: course.title,
+        teacherName: course.teacher
+          ? `${course.teacher.firstName} ${course.teacher.lastName}`
+          : 'Chưa gán',
+        category: course.category?.name || 'Chưa phân loại',
+        status: course.status,
+        createdAt: course.createdAt,
+        submittedAt: course.createdAt, // Using createdAt as submittedAt for now
+      }));
+    } catch (error) {
+      console.error('Error in findAllForManager:', error);
+      throw error;
+    }
+  }
+
+  async approveCourse(id: number, user: AuthUser) {
+    if (user.role !== UserRole.MANAGER && user.role !== UserRole.ADMIN) {
+      throw new NotFoundException('Không có quyền phê duyệt khóa học');
+    }
+
+    const course = await this.courseRepository.findOne({
+      where: { courseId: id },
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Khóa học với ID ${id} không tồn tại`);
+    }
+
+    // Cập nhật trạng thái thành PUBLISHED
+    course.status = CourseStatus.PUBLISHED;
+    course.publishedAt = new Date();
+
+    return this.courseRepository.save(course);
+  }
+
+  async rejectCourse(id: number, user: AuthUser) {
+    if (user.role !== UserRole.MANAGER && user.role !== UserRole.ADMIN) {
+      throw new NotFoundException('Không có quyền từ chối khóa học');
+    }
+
+    const course = await this.courseRepository.findOne({
+      where: { courseId: id },
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Khóa học với ID ${id} không tồn tại`);
+    }
+
+    // Cập nhật trạng thái thành CLOSED
+    course.status = CourseStatus.CLOSED;
+
+    return this.courseRepository.save(course);
+  }
+
+  async getManagerCourseStats(user: AuthUser) {
+    if (user.role !== UserRole.MANAGER && user.role !== UserRole.ADMIN) {
+      throw new NotFoundException('Không có quyền truy cập');
+    }
+
+    const totalCourses = await this.courseRepository.count();
+    const publishedCourses = await this.courseRepository.count({
+      where: { status: CourseStatus.PUBLISHED },
+    });
+    const draftCourses = await this.courseRepository.count({
+      where: { status: CourseStatus.DRAFT },
+    });
+    const closedCourses = await this.courseRepository.count({
+      where: { status: CourseStatus.CLOSED },
+    });
+
+    // Thống kê theo category
+    const categoryStats = await this.courseRepository
+      .createQueryBuilder('course')
+      .leftJoin('course.category', 'category')
+      .select('category.name', 'categoryName')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('category.categoryId')
+      .addGroupBy('category.name')
+      .getRawMany();
+
+    // Thống kê theo tháng (6 tháng gần nhất)
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const monthlyStats = await this.courseRepository
+      .createQueryBuilder('course')
+      .select("DATE_TRUNC('month', course.createdAt)", 'month')
+      .addSelect('COUNT(*)', 'count')
+      .where('course.createdAt >= :sixMonthsAgo', { sixMonthsAgo })
+      .groupBy("DATE_TRUNC('month', course.createdAt)")
+      .orderBy('month', 'ASC')
+      .getRawMany();
+
+    return {
+      totalCourses,
+      publishedCourses,
+      draftCourses,
+      closedCourses,
+      categoryStats,
+      monthlyStats,
+    };
+  }
 }

@@ -22,6 +22,15 @@ export enum Permission {
   ADMIN_SETTINGS = 'admin:settings',
   ADMIN_PROFILE = 'admin:profile',
 
+  // Manager permissions
+  MANAGER_DASHBOARD = 'manager:dashboard',
+  MANAGER_COURSES = 'manager:courses',
+  MANAGER_TEACHERS = 'manager:teachers',
+  MANAGER_STUDENTS = 'manager:students',
+  MANAGER_REPORTS = 'manager:reports',
+  MANAGER_SCHEDULE = 'manager:schedule',
+  MANAGER_PROFILE = 'manager:profile',
+
   // User management permissions
   USERS_READ = 'users:read',
   USERS_WRITE = 'users:write',

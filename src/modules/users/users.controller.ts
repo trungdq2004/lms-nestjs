@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument */
 import {
   Controller,
   Get,
@@ -24,8 +23,8 @@ import { Permission } from '../../common/enums/permissions.enum';
 import { GetUser } from '../auth/decorators';
 import type { AuthUser } from '../auth/interfaces/user.interface';
 import { CreateUserDto, UpdateUserDto, BulkCreateUserItemDto } from './dto';
-import * as csv from 'csv-parser';
-import * as XLSX from 'xlsx';
+import csv from 'csv-parser';
+import XLSX from 'xlsx';
 import { Readable } from 'stream';
 
 @Controller('users')
@@ -53,6 +52,18 @@ export class UsersController {
   async getStats() {
     return this.usersService.getStats();
   }
+
+  // Manager-specific endpoints
+  @Get('manager/dashboard')
+  @Permissions(Permission.MANAGER_DASHBOARD)
+  async getManagerDashboard(): Promise<any> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+    return (await this.usersService.getManagerDashboard()) as any;
+  }
+
+  // Các trang giáo viên/học sinh đã được gỡ khỏi Manager
+
+  // Báo cáo đã được gỡ khỏi Manager
 
   @Get('profile')
   async getMyProfile(@GetUser() user: AuthUser) {
@@ -154,7 +165,7 @@ export class UsersController {
       const stream = Readable.from(csvContent);
 
       stream
-        .pipe(csv.default())
+        .pipe(csv())
         .on('data', (data) => {
           // Kiểm tra xem có phải dòng header không
           const keys = Object.keys(data);
@@ -293,6 +304,9 @@ export class UsersController {
       admin: UserRole.ADMIN,
       'quản trị': UserRole.ADMIN,
       administrator: UserRole.ADMIN,
+      manager: UserRole.MANAGER,
+      'cán bộ quản lý': UserRole.MANAGER,
+      'quản lý': UserRole.MANAGER,
     };
 
     const normalizedRole = role.toLowerCase().trim();
@@ -300,13 +314,18 @@ export class UsersController {
   }
 
   @Put(':id')
+  @Permissions(Permission.USERS_WRITE)
   async update(
     @Param('id') id: string,
     @Body() userData: UpdateUserDto,
     @GetUser() currentUser: AuthUser,
   ): Promise<User> {
-    // Chỉ cho phép user cập nhật chính mình hoặc admin cập nhật bất kỳ ai
-    if (currentUser.userId !== +id && currentUser.role !== UserRole.ADMIN) {
+    // Cho phép user cập nhật chính mình, admin hoặc manager cập nhật bất kỳ ai
+    if (
+      currentUser.userId !== +id &&
+      currentUser.role !== UserRole.ADMIN &&
+      currentUser.role !== UserRole.MANAGER
+    ) {
       throw new NotFoundException('You can only update your own profile');
     }
 

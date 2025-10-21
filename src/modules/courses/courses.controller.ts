@@ -13,8 +13,9 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { CoursesService } from './courses.service';
-import { JwtAuthGuard } from '../auth/guards';
-import { GetUser } from '../auth/decorators';
+import { JwtAuthGuard, PermissionsGuard } from '../auth/guards';
+import { GetUser, Permissions } from '../auth/decorators';
+import { Permission } from '../../common/enums/permissions.enum';
 import type { AuthUser } from '../auth/interfaces/user.interface';
 import {
   CourseDetailDto,
@@ -81,6 +82,38 @@ export class CoursesController {
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number, @GetUser() user: AuthUser) {
     return this.coursesService.remove(id, user);
+  }
+
+  // Manager-specific endpoints
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions(Permission.MANAGER_COURSES)
+  @Get('manager/all')
+  findAllForManager(@GetUser() user: AuthUser) {
+    return this.coursesService.findAllForManager(user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put(':id/approve')
+  approveCourse(
+    @Param('id', ParseIntPipe) id: number,
+    @GetUser() user: AuthUser,
+  ) {
+    return this.coursesService.approveCourse(id, user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put(':id/reject')
+  rejectCourse(
+    @Param('id', ParseIntPipe) id: number,
+    @GetUser() user: AuthUser,
+  ) {
+    return this.coursesService.rejectCourse(id, user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('manager/stats')
+  getManagerCourseStats(@GetUser() user: AuthUser) {
+    return this.coursesService.getManagerCourseStats(user);
   }
 
   // Course Detail Endpoints

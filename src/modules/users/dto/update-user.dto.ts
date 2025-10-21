@@ -8,7 +8,7 @@ import {
   IsEnum,
   IsDateString,
 } from 'class-validator';
-import { UserRole } from '../../../common/enums/roles.enum';
+import { UserRole, UserStatus } from '../../../common/enums/roles.enum';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -58,6 +58,10 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
+
+  @IsOptional()
+  @IsEnum(UserStatus)
+  status?: UserStatus;
 
   // Các trường internal cho auth service
   @IsOptional()

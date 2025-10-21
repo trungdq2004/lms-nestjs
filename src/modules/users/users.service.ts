@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, MoreThanOrEqual } from 'typeorm';
 import { User } from './entities/users.entity';
 import { UserRole, UserStatus } from '../../common/enums/roles.enum';
 import { Permission } from '../../common/enums/permissions.enum';
@@ -50,6 +50,18 @@ export class UsersService {
           Permission.USERS_WRITE,
           Permission.USERS_DELETE,
           Permission.USERS_CREATE,
+        ];
+      case UserRole.MANAGER:
+        return [
+          Permission.MANAGER_DASHBOARD,
+          Permission.MANAGER_COURSES,
+          Permission.MANAGER_TEACHERS,
+          Permission.MANAGER_STUDENTS,
+          Permission.MANAGER_REPORTS,
+          Permission.MANAGER_SCHEDULE,
+          Permission.MANAGER_PROFILE,
+          Permission.USERS_READ,
+          Permission.USERS_WRITE,
         ];
       default:
         return [];
@@ -321,6 +333,9 @@ export class UsersService {
     const admins = await this.userRepository.count({
       where: { role: UserRole.ADMIN },
     });
+    const managers = await this.userRepository.count({
+      where: { role: UserRole.MANAGER },
+    });
 
     return {
       totalUsers,
@@ -328,6 +343,92 @@ export class UsersService {
       students,
       teachers,
       admins,
+      managers,
+    };
+  }
+
+  // Manager-specific methods
+  async getManagerDashboard() {
+    const totalUsers = await this.userRepository.count();
+    const activeUsers = await this.userRepository.count({
+      where: { status: UserStatus.ACTIVE },
+    });
+    const students = await this.userRepository.count({
+      where: { role: UserRole.STUDENT },
+    });
+    const teachers = await this.userRepository.count({
+      where: { role: UserRole.TEACHER },
+    });
+    const managers = await this.userRepository.count({
+      where: { role: UserRole.MANAGER },
+    });
+
+    // Thống kê theo tháng (có thể mở rộng)
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    const newUsersThisMonth = await this.userRepository.count({
+      where: {
+        createdAt: MoreThanOrEqual(currentMonth),
+      },
+    });
+
+    return {
+      totalUsers,
+      activeUsers,
+      students,
+      teachers,
+      managers,
+      newUsersThisMonth,
+      userDistribution: {
+        students: (students / totalUsers) * 100,
+        teachers: (teachers / totalUsers) * 100,
+        managers: (managers / totalUsers) * 100,
+      },
+    };
+  }
+
+  async getManagerReports() {
+    const totalUsers = await this.userRepository.count();
+    const activeUsers = await this.userRepository.count({
+      where: { status: UserStatus.ACTIVE },
+    });
+    const inactiveUsers = await this.userRepository.count({
+      where: { status: UserStatus.INACTIVE },
+    });
+    const suspendedUsers = await this.userRepository.count({
+      where: { status: UserStatus.SUSPENDED },
+    });
+
+    // Thống kê theo role
+    const roleStats = await this.userRepository
+      .createQueryBuilder('user')
+      .select('user.role', 'role')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('user.role')
+      .getRawMany();
+
+    // Thống kê theo tháng (6 tháng gần nhất)
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const monthlyStats = await this.userRepository
+      .createQueryBuilder('user')
+      .select("DATE_TRUNC('month', user.createdAt)", 'month')
+      .addSelect('COUNT(*)', 'count')
+      .where('user.createdAt >= :sixMonthsAgo', { sixMonthsAgo })
+      .groupBy("DATE_TRUNC('month', user.createdAt)")
+      .orderBy('month', 'ASC')
+      .getRawMany();
+
+    return {
+      totalUsers,
+      statusBreakdown: {
+        active: activeUsers,
+        inactive: inactiveUsers,
+        suspended: suspendedUsers,
+      },
+      roleStats,
+      monthlyStats,
     };
   }
 }

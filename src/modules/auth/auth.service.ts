@@ -64,6 +64,16 @@ export class AuthService {
           Permission.USERS_DELETE,
           Permission.USERS_CREATE,
         ];
+      case UserRole.MANAGER:
+        return [
+          Permission.MANAGER_DASHBOARD,
+          Permission.MANAGER_COURSES,
+          // Đã gỡ trang giáo viên/học sinh/báo cáo khỏi Manager
+          Permission.MANAGER_SCHEDULE,
+          Permission.MANAGER_PROFILE,
+          Permission.USERS_READ,
+          Permission.USERS_WRITE,
+        ];
       default:
         return [];
     }
@@ -94,6 +104,12 @@ export class AuthService {
       return { user: null, error: 'Tài khoản đã bị vô hiệu hóa' };
     }
 
+    // Luôn đảm bảo quyền hiệu lực là hợp nhất giữa quyền trong DB và quyền theo vai trò
+    const rolePermissions = this.getPermissionsByRole(user.role);
+    const effectivePermissions = Array.from(
+      new Set([...(user.permissions || []), ...rolePermissions]),
+    );
+
     return {
       user: {
         userId: user.userId,
@@ -103,7 +119,7 @@ export class AuthService {
         lastName: user.lastName,
         role: user.role,
         status: user.status,
-        permissions: user.permissions || this.getPermissionsByRole(user.role),
+        permissions: effectivePermissions,
       },
       error: null,
     };
@@ -124,11 +140,17 @@ export class AuthService {
     // Ghi nhận thời điểm đăng nhập gần nhất
     await this.usersService.update(user.userId, { lastLogin: new Date() });
 
+    // Luôn hợp nhất quyền theo vai trò vào token (đề phòng DB chưa cập nhật)
+    const rolePermissions = this.getPermissionsByRole(user.role);
+    const effectivePermissions = Array.from(
+      new Set([...(user.permissions || []), ...rolePermissions]),
+    );
+
     const payload: JwtPayload = {
       username: user.username,
       sub: user.userId,
       role: user.role,
-      permissions: user.permissions,
+      permissions: effectivePermissions,
     };
 
     return {
@@ -141,7 +163,7 @@ export class AuthService {
         lastName: user.lastName,
         role: user.role,
         status: user.status,
-        permissions: user.permissions,
+        permissions: effectivePermissions,
       },
     };
   }
