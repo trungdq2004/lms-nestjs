@@ -53,6 +53,12 @@ export class UsersController {
     return this.usersService.getStats();
   }
 
+  @Get('majors')
+  @Permissions(Permission.USERS_READ)
+  async findAllMajors() {
+    return this.usersService.findAllMajors();
+  }
+
   // Manager-specific endpoints
   @Get('manager/dashboard')
   @Permissions(Permission.MANAGER_DASHBOARD)
@@ -70,8 +76,33 @@ export class UsersController {
     return this.usersService.findOne(user.userId);
   }
 
+  @Get('profile/student')
+  async getMyStudentProfile(@GetUser() user: AuthUser) {
+    const studentProfile = await this.usersService.findStudentProfileByUserId(
+      user.userId,
+    );
+    if (!studentProfile) {
+      throw new NotFoundException('Student profile not found');
+    }
+    return studentProfile;
+  }
+
   @Get(':id')
-  async findOne(@Param('id') id: string): Promise<User> {
+  async findOne(
+    @Param('id') id: string,
+    @GetUser() currentUser: AuthUser,
+  ): Promise<User> {
+    // Cho phép user xem chính mình, admin hoặc manager xem tất cả
+    // Hoặc có permission USERS_READ
+    if (
+      currentUser.userId !== +id &&
+      currentUser.role !== UserRole.ADMIN &&
+      currentUser.role !== UserRole.MANAGER &&
+      !currentUser.permissions?.includes(Permission.USERS_READ)
+    ) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
     const user = await this.usersService.findOne(+id);
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);
@@ -134,7 +165,7 @@ export class UsersController {
         throw new BadRequestException('File không chứa dữ liệu hợp lệ');
       }
 
-      // Validate and transform data
+      // Validate và chuyển đổi dữ liệu
       const validatedUsers = this.validateAndTransformUsers(users);
 
       // Bulk create users
@@ -204,7 +235,7 @@ export class UsersController {
         return hasData;
       })
       .map((user: Record<string, any>, index: number) => {
-        // Map column names to our expected fields
+        // Ánh xạ tên cột sang các trường mong đợi của chúng ta
         const mappedUser = {
           username: this.cleanValue(
             (user.username as string) ||
@@ -260,9 +291,26 @@ export class UsersController {
                 'student',
             ),
           ),
+          majorCode: this.cleanValue(
+            (user.majorCode as string) ||
+              (user['Mã ngành'] as string) ||
+              (user['Major Code'] as string) ||
+              (user['major_code'] as string) ||
+              (user['Tên ngành'] as string) ||
+              (user['Major Name'] as string) ||
+              (user['major_name'] as string) ||
+              '',
+          ),
+          studentCode: this.cleanValue(
+            (user.studentCode as string) ||
+              (user['Mã sinh viên'] as string) ||
+              (user['Student Code'] as string) ||
+              (user['student_code'] as string) ||
+              '',
+          ),
         };
 
-        // Validate required fields
+        // Validate các trường bắt buộc
         if (!mappedUser.username) {
           throw new BadRequestException(
             `Dòng ${index + 1}: Username không được để trống`,
@@ -291,6 +339,14 @@ export class UsersController {
   private cleanValue(value: string): string {
     if (!value || typeof value !== 'string') return '';
     return value.trim();
+  }
+
+  private parseNumber(value: string): number | undefined {
+    if (!value || typeof value !== 'string') return undefined;
+    const cleaned = value.trim();
+    if (!cleaned) return undefined;
+    const parsed = parseInt(cleaned, 10);
+    return isNaN(parsed) ? undefined : parsed;
   }
 
   private mapRole(role: string): UserRole {

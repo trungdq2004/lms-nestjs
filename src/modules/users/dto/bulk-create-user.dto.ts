@@ -9,6 +9,7 @@ import {
   Matches,
   IsArray,
   ValidateNested,
+  IsNumber,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { UserRole } from '../../../common/enums/roles.enum';
@@ -59,6 +60,16 @@ export class BulkCreateUserItemDto {
 
   @IsEnum(UserRole)
   role: UserRole;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2)
+  majorCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  studentCode?: string;
 }
 
 export class BulkCreateUserDto {

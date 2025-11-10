@@ -10,6 +10,8 @@ import {
 } from 'typeorm';
 import { Course } from './course.entity';
 import { Enrollment } from './enrollment.entity';
+import { CourseWeek } from './course-week.entity';
+import { User } from '../../users/entities/users.entity';
 
 @Entity('lessons')
 export class Lesson {
@@ -19,21 +21,60 @@ export class Lesson {
   @Column({ name: 'course_id' })
   courseId: number;
 
+  @Column({ name: 'week_id' })
+  weekId: number;
+
+  @Column({
+    name: 'content_type',
+    type: 'enum',
+    enum: ['video', 'document', 'quiz'],
+    default: 'video',
+  })
+  contentType: string;
+
   @Column({ type: 'varchar', length: 255 })
   title: string;
 
   @Column({ type: 'text', nullable: true })
-  content?: string;
+  description?: string;
 
   @Column({ name: 'video_url', type: 'text', nullable: true })
   videoUrl?: string;
+
+  @Column({ name: 'document_url', type: 'text', nullable: true })
+  documentUrl?: string;
+
+  @Column({
+    name: 'document_filename',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  documentFilename?: string;
+
+  @Column({
+    name: 'document_file_type',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  documentFileType?: string;
+
+  @Column({ name: 'document_file_size', type: 'bigint', nullable: true })
+  documentFileSize?: number;
+
+  @Column({ name: 'visible_from', type: 'timestamptz', nullable: true })
+  visibleFrom?: Date | null;
+
+  @Column({ name: 'visible_to', type: 'timestamptz', nullable: true })
+  visibleTo?: Date | null;
 
   @Column({ name: 'order_index', type: 'int' })
   orderIndex: number;
 
   @Column({
     type: 'enum',
-    enum: ['closed', 'draft', 'published'],
+    enum: ['archived', 'draft', 'published'],
     default: 'draft',
   })
   status: string;
@@ -45,9 +86,13 @@ export class Lesson {
   updatedAt: Date;
 
   // Relations
-  @ManyToOne(() => Course)
+  @ManyToOne(() => Course, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'course_id' })
   course?: Course;
+
+  @ManyToOne(() => CourseWeek, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'week_id' })
+  week?: CourseWeek;
 
   @OneToMany(() => LessonAttachment, (attachment) => attachment.lesson)
   attachments?: LessonAttachment[];
@@ -84,8 +129,6 @@ export class LessonAttachment {
   @JoinColumn({ name: 'lesson_id' })
   lesson?: Lesson;
 }
-
-// Enrollment entity is already defined in enrollment.entity.ts
 
 @Entity('lesson_progress')
 export class LessonProgress {
@@ -138,8 +181,8 @@ export class Assignment {
   @Column({ name: 'course_id' })
   courseId: number;
 
-  @Column({ name: 'lesson_id', nullable: true })
-  lessonId?: number;
+  @Column({ name: 'week_id', nullable: true })
+  weekId?: number;
 
   @Column({ type: 'varchar', length: 255 })
   title: string;
@@ -155,7 +198,7 @@ export class Assignment {
 
   @Column({
     type: 'enum',
-    enum: ['draft', 'published', 'closed'],
+    enum: ['draft', 'published', 'archived'],
     default: 'draft',
   })
   status: string;
@@ -167,13 +210,13 @@ export class Assignment {
   updatedAt: Date;
 
   // Relations
-  @ManyToOne(() => Course)
+  @ManyToOne(() => Course, { onDelete: 'NO ACTION' })
   @JoinColumn({ name: 'course_id' })
   course?: Course;
 
-  @ManyToOne(() => Lesson)
-  @JoinColumn({ name: 'lesson_id' })
-  lesson?: Lesson;
+  @ManyToOne(() => CourseWeek, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'week_id' })
+  week?: CourseWeek;
 
   @OneToMany(() => Submission, (submission) => submission.assignment)
   submissions?: Submission[];
@@ -223,14 +266,16 @@ export class Quiz {
   @PrimaryGeneratedColumn({ name: 'quiz_id' })
   quizId: number;
 
-  @Column({ name: 'course_id' })
-  courseId: number;
+  // Không có course_id trực tiếp vì sử dụng bảng trung gian course_quizzes
 
-  @Column({ name: 'lesson_id', nullable: true })
-  lessonId?: number;
+  @Column({ name: 'created_by', type: 'int', nullable: true })
+  createdBy?: number | null;
 
   @Column({ type: 'varchar', length: 255 })
   title: string;
+
+  @Column({ name: 'slug', length: 255, unique: true })
+  slug: string;
 
   @Column({ type: 'text', nullable: true })
   description?: string;
@@ -241,15 +286,27 @@ export class Quiz {
   @Column({ name: 'max_attempts', type: 'int', default: 3 })
   maxAttempts: number;
 
-  @Column({ name: 'passing_score', type: 'int', default: 70 })
-  passingScore: number;
+  @Column({ name: 'passing_percentage', type: 'int', default: 70 })
+  passingPercentage: number;
+
+  @Column({ name: 'points_per_question', type: 'int', default: 1 })
+  pointsPerQuestion: number;
 
   @Column({ name: 'shuffle_questions', type: 'boolean', default: false })
   shuffleQuestions: boolean;
 
+  @Column({ name: 'shuffle_answers', type: 'boolean', default: false })
+  shuffleAnswers: boolean;
+
+  @Column({ name: 'show_points', type: 'boolean', default: true })
+  showPoints: boolean;
+
+  @Column({ name: 'show_answers', type: 'boolean', default: false })
+  showAnswers: boolean;
+
   @Column({
     type: 'enum',
-    enum: ['draft', 'published'],
+    enum: ['draft', 'published', 'archived'],
     default: 'draft',
   })
   status: string;
@@ -261,13 +318,9 @@ export class Quiz {
   updatedAt: Date;
 
   // Relations
-  @ManyToOne(() => Course)
-  @JoinColumn({ name: 'course_id' })
-  course?: Course;
-
-  @ManyToOne(() => Lesson)
-  @JoinColumn({ name: 'lesson_id' })
-  lesson?: Lesson;
+  @ManyToOne(() => User, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'created_by' })
+  creator?: User | null;
 
   @OneToMany(() => QuizQuestion, (question) => question.quiz)
   questions?: QuizQuestion[];
@@ -290,9 +343,18 @@ export class QuizQuestion {
   @Column({
     name: 'question_type',
     type: 'enum',
-    enum: ['multiple_choice', 'true_false', 'short_answer', 'essay'],
+    enum: [
+      'multiple_choice',
+      'ordering',
+      'true_false',
+      'short_answer',
+      'essay',
+    ],
   })
   questionType: string;
+
+  @Column({ name: 'question_image', type: 'text', nullable: true })
+  questionImage?: string;
 
   @Column({ type: 'jsonb', nullable: true })
   options?: any;
@@ -302,6 +364,9 @@ export class QuizQuestion {
 
   @Column({ type: 'int', default: 1 })
   points: number;
+
+  @Column({ type: 'boolean', default: true })
+  required: boolean;
 
   @Column({ name: 'order_index', type: 'int', default: 0 })
   orderIndex: number;

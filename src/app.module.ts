@@ -6,12 +6,26 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MulterModule } from '@nestjs/platform-express';
 import { UsersModule } from './modules/users/users.module';
 import { User } from './modules/users/entities/users.entity';
+import { Major } from './modules/users/entities/major.entity';
+import { StudentProfile } from './modules/users/entities/student-profile.entity';
 import { AuthModule } from './modules/auth/auth.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { Course } from './modules/courses/entities/course.entity';
-import { Category } from './modules/courses/entities/category.entity';
+import { CourseTeacher } from './modules/courses/entities/course-teacher.entity';
 import { Enrollment } from './modules/courses/entities/enrollment.entity';
+import { CourseWeek } from './modules/courses/entities/course-week.entity';
+import {
+  Lesson,
+  LessonAttachment,
+  LessonProgress,
+  Assignment,
+  Submission,
+  Quiz,
+  QuizAttempt,
+  QuizQuestion,
+} from './modules/courses/entities/course-detail.entities';
+import { CourseQuiz } from './modules/courses/entities/course-quiz.entity';
 
 @Module({
   imports: [
@@ -48,7 +62,24 @@ import { Enrollment } from './modules/courses/entities/enrollment.entity';
         username: configService.get('DB_USERNAME'),
         password: configService.get('DB_PASSWORD'),
         database: configService.get('DB_DATABASE'),
-        entities: [User, Course, Category, Enrollment],
+        entities: [
+          User,
+          Major,
+          StudentProfile,
+          Course,
+          CourseTeacher,
+          Enrollment,
+          CourseWeek,
+          Lesson,
+          LessonAttachment,
+          LessonProgress,
+          Assignment,
+          Submission,
+          Quiz,
+          QuizAttempt,
+          QuizQuestion,
+          CourseQuiz,
+        ],
         // Tránh thay đổi schema tự động để không đụng các enum/type đang được phụ thuộc trong DB
         synchronize: false,
         logging: configService.get('NODE_ENV') === 'development',

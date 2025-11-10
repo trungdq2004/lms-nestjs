@@ -27,7 +27,7 @@ export class CreateAdminDto {
   @IsNotEmpty()
   @MinLength(8)
   @MaxLength(100)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/, {
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^~_\-+=()\[\]{}|\\:;"'<>,./])[A-Za-z\d@$!%*?&#^~_\-+=()\[\]{}|\\:;"'<>,./]/, {
     message:
       'Mật khẩu phải chứa ít nhất một chữ hoa, một chữ thường, một số và một ký tự đặc biệt',
   })

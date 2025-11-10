@@ -2,6 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThanOrEqual } from 'typeorm';
 import { User } from './entities/users.entity';
+import { Major } from './entities/major.entity';
+import { StudentProfile } from './entities/student-profile.entity';
 import { UserRole, UserStatus } from '../../common/enums/roles.enum';
 import { Permission } from '../../common/enums/permissions.enum';
 import {
@@ -17,6 +19,10 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
+    @InjectRepository(Major)
+    private majorRepository: Repository<Major>,
+    @InjectRepository(StudentProfile)
+    private studentProfileRepository: Repository<StudentProfile>,
   ) {}
 
   private getPermissionsByRole(role: UserRole): Permission[] {
@@ -68,8 +74,8 @@ export class UsersService {
     }
   }
 
-  async findAll(): Promise<User[]> {
-    return this.userRepository.find({
+  async findAll(): Promise<any[]> {
+    const users = await this.userRepository.find({
       select: [
         'userId',
         'username',
@@ -84,6 +90,35 @@ export class UsersService {
         'updatedAt',
         'lastLogin',
       ],
+      relations: ['studentProfile', 'studentProfile.major'],
+    });
+
+    // Transform data to include student profile info in the main user object
+    return users.map((user) => {
+      const result: Record<string, unknown> = {
+        userId: user.userId,
+        username: user.username,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+        avatarUrl: user.avatarUrl,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        lastLogin: user.lastLogin,
+      };
+
+      // Thêm dữ liệu profile học sinh nếu có
+      if (user.studentProfile) {
+        result.majorId = user.studentProfile.majorId;
+        result.studentCode = user.studentProfile.studentCode;
+        result.majorName = user.studentProfile.major?.majorName;
+        result.majorCode = user.studentProfile.major?.majorCode;
+      }
+
+      return result;
     });
   }
 
@@ -231,7 +266,8 @@ export class UsersService {
   }
 
   async create(userData: CreateUserDto): Promise<User> {
-    const { password, ...userDataWithoutPassword } = userData;
+    const { password, majorId, studentCode, ...userDataWithoutPassword } =
+      userData;
     const userDataWithHash: Partial<User> = { ...userDataWithoutPassword };
 
     if (password) {
@@ -242,7 +278,14 @@ export class UsersService {
     userDataWithHash.permissions = this.getPermissionsByRole(userData.role);
 
     const user = this.userRepository.create(userDataWithHash);
-    return this.userRepository.save(user);
+    const savedUser = await this.userRepository.save(user);
+
+    // If role is student, create student profile
+    if (userData.role === UserRole.STUDENT && majorId) {
+      await this.createStudentProfile(savedUser.userId, majorId, studentCode);
+    }
+
+    return savedUser;
   }
 
   async update(id: number, userData: UpdateUserDto): Promise<User | null> {
@@ -276,7 +319,7 @@ export class UsersService {
     for (let i = 0; i < users.length; i++) {
       const userData = users[i];
       try {
-        // Check if username already exists
+        // Kiểm tra xem username đã tồn tại chưa
         const existingUserByUsername = await this.findByUsername(
           userData.username,
         );
@@ -290,7 +333,7 @@ export class UsersService {
           continue;
         }
 
-        // Check if email already exists
+        // Kiểm tra xem email đã tồn tại chưa
         const existingUserByEmail = await this.findByEmail(userData.email);
         if (existingUserByEmail) {
           result.failed++;
@@ -302,8 +345,45 @@ export class UsersService {
           continue;
         }
 
-        // Create user
-        await this.create(userData);
+        // Chuyển đổi majorCode/majorName sang majorId nếu được cung cấp
+        let majorId: number | undefined;
+        if (userData.majorCode) {
+          // Try to find by majorCode first
+          let major = await this.majorRepository.findOne({
+            where: { majorCode: userData.majorCode },
+          });
+
+          // If not found by code, try to find by name
+          if (!major) {
+            major = await this.majorRepository.findOne({
+              where: { majorName: userData.majorCode },
+            });
+          }
+
+          if (!major) {
+            result.failed++;
+            result.errors.push({
+              row: i + 1,
+              username: userData.username,
+              error: `Ngành "${userData.majorCode}" không tồn tại`,
+            });
+            continue;
+          }
+          majorId = major.majorId;
+        }
+
+        // Tạo người dùng với majorId đã chuyển đổi
+        const createUserData = {
+          ...userData,
+          majorId,
+        };
+        // Xóa majorCode khỏi dữ liệu tạo
+        if ('majorCode' in createUserData) {
+          const typedData = createUserData as { majorCode?: string };
+          delete typedData.majorCode;
+        }
+
+        await this.create(createUserData);
         result.success++;
       } catch (error) {
         result.failed++;
@@ -430,5 +510,50 @@ export class UsersService {
       roleStats,
       monthlyStats,
     };
+  }
+
+  // Major methods
+  async findAllMajors(): Promise<Major[]> {
+    return this.majorRepository.find({
+      where: { isActive: true },
+      order: { majorCode: 'ASC' },
+    });
+  }
+
+  async findMajorById(id: number): Promise<Major | null> {
+    return this.majorRepository.findOne({
+      where: { majorId: id },
+    });
+  }
+
+  // Student Profile methods
+  async createStudentProfile(
+    userId: number,
+    majorId: number,
+    studentCode?: string,
+  ): Promise<StudentProfile> {
+    const studentProfile = this.studentProfileRepository.create({
+      userId,
+      majorId,
+      studentCode: studentCode || '', // Sẽ được trigger tự động tạo nếu để trống
+    });
+    return this.studentProfileRepository.save(studentProfile);
+  }
+
+  async findStudentProfileByUserId(
+    userId: number,
+  ): Promise<StudentProfile | null> {
+    return this.studentProfileRepository.findOne({
+      where: { userId },
+      relations: ['major'],
+    });
+  }
+
+  async updateStudentProfile(
+    userId: number,
+    updateData: Partial<StudentProfile>,
+  ): Promise<StudentProfile | null> {
+    await this.studentProfileRepository.update({ userId }, updateData);
+    return this.findStudentProfileByUserId(userId);
   }
 }

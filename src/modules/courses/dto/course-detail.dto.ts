@@ -21,7 +21,7 @@ export enum ProgressStatus {
 export enum AssignmentStatus {
   DRAFT = 'draft',
   PUBLISHED = 'published',
-  CLOSED = 'closed',
+  ARCHIVED = 'archived',
 }
 
 export enum SubmissionStatus {
@@ -33,6 +33,7 @@ export enum SubmissionStatus {
 export enum QuizStatus {
   DRAFT = 'draft',
   PUBLISHED = 'published',
+  ARCHIVED = 'archived',
 }
 
 export enum AttemptStatus {
@@ -41,13 +42,16 @@ export enum AttemptStatus {
   ABANDONED = 'abandoned',
 }
 
-// Course Detail DTOs
+// Các DTO chi tiết khóa học
 export class CourseDetailDto {
   @IsNumber()
   courseId: number;
 
   @IsString()
   title: string;
+
+  @IsString()
+  slug: string;
 
   @IsOptional()
   @IsString()
@@ -77,22 +81,25 @@ export class CourseDetailDto {
   @IsDateString()
   publishedAt?: string;
 
-  // Teacher info
-  teacher?: {
+  // Thông tin giáo viên
+  teachers?: {
+    userId: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    isPrimary: boolean;
+    assignedAt: string;
+  }[];
+
+  // Thông tin giáo viên chính
+  primaryTeacher?: {
     userId: number;
     firstName: string;
     lastName: string;
     email: string;
   };
 
-  // Category info
-  category?: {
-    categoryId: number;
-    name: string;
-    slug: string;
-  };
-
-  // Enrollment info (for students)
+  // Thông tin đăng ký (dành cho học sinh)
   enrollment?: {
     enrollmentId: number;
     status: string;
@@ -107,22 +114,48 @@ export class LessonWithProgressDto {
   @IsNumber()
   lessonId: number;
 
+  @IsOptional()
+  @IsNumber()
+  weekId?: number;
+
+  @IsOptional()
+  @IsString()
+  contentType?: string;
+
   @IsString()
   title: string;
 
   @IsOptional()
   @IsString()
-  content?: string;
+  description?: string;
 
   @IsOptional()
   @IsString()
   videoUrl?: string;
 
+  @IsOptional()
+  @IsString()
+  documentUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  documentFilename?: string;
+
+  @IsOptional()
+  @IsString()
+  documentFileType?: string;
+
+  @IsOptional()
+  @IsNumber()
+  documentFileSize?: number;
+
   @IsNumber()
   orderIndex: number;
 
-  @IsEnum(['closed', 'draft', 'published'])
+  @IsEnum(['archived', 'draft', 'published'])
   status: string;
+
+  // isHidden đã bị xóa
 
   @IsDateString()
   createdAt: string;
@@ -130,7 +163,7 @@ export class LessonWithProgressDto {
   @IsDateString()
   updatedAt: string;
 
-  // Progress info (for enrolled students)
+  // Thông tin tiến độ (dành cho học sinh đã đăng ký)
   progress?: {
     progressId: number;
     status: ProgressStatus;
@@ -141,7 +174,7 @@ export class LessonWithProgressDto {
     lastAccessed?: string;
   };
 
-  // Attachments
+  // Tài liệu đính kèm
   attachments?: {
     attachmentId: number;
     filename: string;
@@ -150,6 +183,16 @@ export class LessonWithProgressDto {
     fileSize: number;
     uploadedAt: string;
   }[];
+}
+
+export class WeekWithLessonsDto {
+  weekId: number;
+  title: string;
+  description?: string;
+  orderIndex: number;
+  createdAt: string;
+  updatedAt: string;
+  lessons: LessonWithProgressDto[];
 }
 
 export class AssignmentWithSubmissionDto {
@@ -170,7 +213,7 @@ export class AssignmentWithSubmissionDto {
   @IsDateString()
   dueDate?: string;
 
-  @IsEnum(['draft', 'published', 'closed'])
+  @IsEnum(['draft', 'published', 'archived'])
   status: string;
 
   @IsDateString()
@@ -179,7 +222,11 @@ export class AssignmentWithSubmissionDto {
   @IsDateString()
   updatedAt: string;
 
-  // Submission info (for enrolled students)
+  @IsOptional()
+  @IsNumber()
+  weekId?: number; // weekId từ bảng assignments
+
+  // Thông tin nộp bài (dành cho học sinh đã đăng ký)
   submission?: {
     submissionId: number;
     attachmentUrl?: string;
@@ -211,6 +258,10 @@ export class QuizWithAttemptDto {
   @IsNumber()
   passingScore: number;
 
+  @IsOptional()
+  @IsNumber()
+  weekId?: number; // weekId từ bảng course_quizzes
+
   @IsEnum(['draft', 'published'])
   status: string;
 
@@ -220,7 +271,7 @@ export class QuizWithAttemptDto {
   @IsDateString()
   updatedAt: string;
 
-  // Attempt info (for enrolled students)
+  // Thông tin lượt làm bài (dành cho học sinh đã đăng ký)
   attempts?: {
     attemptId: number;
     score?: number;
@@ -230,7 +281,7 @@ export class QuizWithAttemptDto {
     completedAt?: string;
   }[];
 
-  // Questions count
+  // Số lượng câu hỏi
   questionCount?: number;
 }
 

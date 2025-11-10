@@ -2,11 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CoursesController } from './courses.controller';
 import { CoursesService } from './courses.service';
-import { CategoriesController } from './categories.controller';
-import { CategoriesService } from './categories.service';
+import { FilesController } from './files.controller';
+import { QuizzesController } from './quizzes.controller';
 import { Course } from './entities/course.entity';
-import { Category } from './entities/category.entity';
+import { CourseTeacher } from './entities/course-teacher.entity';
 import { Enrollment } from './entities/enrollment.entity';
+import { CourseWeek } from './entities/course-week.entity';
 import {
   Lesson,
   LessonAttachment,
@@ -17,13 +18,15 @@ import {
   QuizAttempt,
   QuizQuestion,
 } from './entities/course-detail.entities';
+import { CourseQuiz } from './entities/course-quiz.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       Course,
-      Category,
+      CourseTeacher,
       Enrollment,
+      CourseWeek,
       Lesson,
       LessonAttachment,
       LessonProgress,
@@ -32,10 +35,11 @@ import {
       Quiz,
       QuizAttempt,
       QuizQuestion,
+      CourseQuiz,
     ]),
   ],
-  controllers: [CoursesController, CategoriesController],
-  providers: [CoursesService, CategoriesService],
-  exports: [CoursesService, CategoriesService],
+  controllers: [CoursesController, FilesController, QuizzesController],
+  providers: [CoursesService],
+  exports: [CoursesService],
 })
 export class CoursesModule {}

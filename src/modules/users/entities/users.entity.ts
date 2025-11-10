@@ -4,9 +4,11 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  OneToOne,
 } from 'typeorm';
 import { Permission } from '../../../common/enums/permissions.enum';
 import { UserRole, UserStatus } from '../../../common/enums/roles.enum';
+import { StudentProfile } from './student-profile.entity';
 
 @Entity('users')
 export class User {
@@ -76,4 +78,7 @@ export class User {
 
   @Column('text', { array: true, default: [] })
   permissions: Permission[];
+
+  @OneToOne(() => StudentProfile, (studentProfile) => studentProfile.user)
+  studentProfile?: StudentProfile;
 }

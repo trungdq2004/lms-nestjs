@@ -5,10 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   ManyToOne,
+  OneToMany,
   JoinColumn,
 } from 'typeorm';
-import { User } from '../../users/entities/users.entity';
-import { Category } from './category.entity';
+import { CourseTeacher } from './course-teacher.entity';
 
 export enum CourseStatus {
   DRAFT = 'draft',
@@ -24,11 +24,8 @@ export class Course {
   @Column({ name: 'title', length: 255 })
   title: string;
 
-  @Column({ name: 'teacher_id', type: 'int', nullable: true })
-  teacherId?: number;
-
-  @Column({ name: 'category_id', type: 'int', nullable: true })
-  categoryId?: number;
+  @Column({ name: 'slug', length: 255, unique: true })
+  slug: string;
 
   @Column({ name: 'thumbnail_url', type: 'text', nullable: true })
   thumbnailUrl?: string;
@@ -61,11 +58,6 @@ export class Course {
   })
   academicYear?: string;
 
-  @ManyToOne(() => User, { nullable: true })
-  @JoinColumn({ name: 'teacher_id' })
-  teacher?: User;
-
-  @ManyToOne(() => Category, { nullable: true })
-  @JoinColumn({ name: 'category_id' })
-  category?: Category;
+  @OneToMany(() => CourseTeacher, (courseTeacher) => courseTeacher.course)
+  courseTeachers?: CourseTeacher[];
 }

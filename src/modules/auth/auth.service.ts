@@ -68,7 +68,6 @@ export class AuthService {
         return [
           Permission.MANAGER_DASHBOARD,
           Permission.MANAGER_COURSES,
-          // Đã gỡ trang giáo viên/học sinh/báo cáo khỏi Manager
           Permission.MANAGER_SCHEDULE,
           Permission.MANAGER_PROFILE,
           Permission.USERS_READ,
@@ -140,7 +139,7 @@ export class AuthService {
     // Ghi nhận thời điểm đăng nhập gần nhất
     await this.usersService.update(user.userId, { lastLogin: new Date() });
 
-    // Luôn hợp nhất quyền theo vai trò vào token (đề phòng DB chưa cập nhật)
+    // Luôn hợp nhất quyền theo vai trò vào token
     const rolePermissions = this.getPermissionsByRole(user.role);
     const effectivePermissions = Array.from(
       new Set([...(user.permissions || []), ...rolePermissions]),
@@ -328,7 +327,6 @@ export class AuthService {
       await this.emailService.sendPasswordResetEmail(email, resetToken);
       this.lastForgotEmailSentAtByEmail.set(email, nowMs);
     } catch {
-      // Nếu gửi email thất bại, xóa token đã tạo
       // Xóa token vừa tạo nếu gửi email thất bại
       await this.usersService.update(user.userId, {
         resetPasswordToken: undefined,

@@ -4,24 +4,34 @@ import {
   IsOptional,
   IsInt,
   IsEnum,
+  IsArray,
+  ValidateNested,
+  IsBoolean,
 } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { CourseStatus } from '../entities/course.entity';
+
+export class TeacherAssignmentDto {
+  @Transform(({ value }) => parseInt(value))
+  @IsInt()
+  teacherId: number;
+
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  @IsOptional()
+  isPrimary?: boolean;
+}
 
 export class CreateCourseDto {
   @IsString()
   @IsNotEmpty()
   title: string;
 
-  @Transform(({ value }) => (value ? parseInt(value) : undefined))
-  @IsInt()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TeacherAssignmentDto)
   @IsOptional()
-  teacherId?: number;
-
-  @Transform(({ value }) => (value ? parseInt(value) : undefined))
-  @IsInt()
-  @IsOptional()
-  categoryId?: number;
+  teachers?: TeacherAssignmentDto[];
 
   @IsString()
   @IsOptional()

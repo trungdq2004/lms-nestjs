@@ -8,7 +8,7 @@ export class ResetPasswordDto {
   @IsNotEmpty({ message: 'Mật khẩu mới là bắt buộc' })
   @IsString({ message: 'Mật khẩu mới phải là chuỗi ký tự' })
   @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự' })
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/, {
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^~_\-+=()\[\]{}|\\:;"'<>,./])[A-Za-z\d@$!%*?&#^~_\-+=()\[\]{}|\\:;"'<>,./]/, {
     message:
       'Mật khẩu phải chứa ít nhất một chữ hoa, một chữ thường, một số và một ký tự đặc biệt',
   })

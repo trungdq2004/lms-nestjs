@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsEnum,
   Matches,
+  IsNumber,
 } from 'class-validator';
 import { UserRole } from '../../../common/enums/roles.enum';
 
@@ -55,5 +56,15 @@ export class CreateUserDto {
   avatarUrl?: string;
 
   @IsEnum(UserRole)
+  @IsNotEmpty()
   role: UserRole;
+
+  @IsOptional()
+  @IsNumber()
+  majorId?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  studentCode?: string;
 }
